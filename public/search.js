@@ -20,7 +20,18 @@ setStatus(!orbitWindow?'Open Orbit Search from the Orbit sidebar to connect your
 const runtime=createProxyRuntime();
 window.addEventListener('message', async event => {
   if (event.source !== orbitWindow || event.origin !== config.parent) return;
-  if(event.data?.type==='orbit-search-hello'){notify({type:'orbit-search-ready',connectionId});return;}
+  if(event.data?.type==='orbit-search-hello'){notify({type:'orbit-search-ready',connectionId});
+if(!orbitWindow){
+  try{
+    let guestId=sessionStorage.getItem('orbit-search-guest');
+    if(!/^[a-f0-9-]{36}$/i.test(guestId||'')){guestId=crypto.randomUUID();sessionStorage.setItem('orbit-search-guest',guestId);}
+    const response=await fetch('/api/guest-session',{method:'POST',headers:{'X-Orbit-Guest-ID':guestId}});
+    const session=await response.json();
+    if(!response.ok)throw new Error(session.message||'Could not start the browser session.');
+    controller=await runtime.connect(session.token);expires=session.expires;
+    setStatus('Ready · Search the web or enter a website address.');
+  }catch(error){setStatus(error.message,'error');}
+}return;}
   if(!['orbit-search-session','orbit-search-account'].includes(event.data?.type))return;
   try {
     let session=event.data;
