@@ -26,6 +26,26 @@ export function createProxyRuntime(){
       const {ScramjetController}=$scramjetLoadController();
       const controller=new ScramjetController({prefix:PREFIX,flags:PROXY_FLAGS,siteFlags:PROXY_SITE_FLAGS,files:{wasm:'/vendor/scramjet/scramjet.wasm.wasm',all:'/vendor/scramjet/scramjet.all.js',sync:'/vendor/scramjet/scramjet.sync.js'}});
       await controller.init();
+      // Enforce the external-origin rule at the shared Scramjet frame boundary.
+      // This covers both the Search tab UI and the standalone embedded launcher.
+      const createFrame = controller.createFrame.bind(controller);
+      controller.createFrame = (...args) => {
+        const frame = createFrame(...args);
+        const go = frame.go.bind(frame);
+        frame.go = (value, ...rest) => {
+          let destination;
+          try { destination = new URL(value, location.href); }
+          catch { throw new Error('Enter a valid website address.'); }
+          if (!['http:', 'https:'].includes(destination.protocol)) {
+            throw new Error('Only HTTP and HTTPS websites can be opened in Orbit Search.');
+          }
+          if (destination.origin === location.origin) {
+            throw new Error('Orbit Search cannot be opened inside its own proxy. Return to the Search home page and enter an external website.');
+          }
+          return go(value, ...rest);
+        };
+        return frame;
+      };
       const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
       if(new URL(registration.scope).origin!==location.origin||!new URL(PREFIX,location.origin).href.startsWith(registration.scope))throw new Error('The Search service-worker scope does not cover its proxy prefix.');
       await navigator.serviceWorker.ready;
