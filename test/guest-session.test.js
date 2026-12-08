@@ -11,6 +11,12 @@ test('fixed-site guest sessions need no Orbit account, retain origin checks, exp
  const issue=(origin,guest=id)=>fetch(base+'/api/guest-session',{method:'POST',headers:{Origin:origin,'X-Orbit-Guest-ID':guest}});
  assert.equal((await issue('https://unrelated.example')).status,403);
  assert.equal((await issue(base,'invalid')).status,400);
+ const roblox=await fetch(base+'/api/guest-session?url='+encodeURIComponent('https://www.roblox.com/home'),{method:'POST',headers:{Origin:base,'X-Orbit-Guest-ID':randomUUID()}});
+ assert.equal(roblox.status,200);assert.equal((await roblox.json()).target,'https://www.roblox.com/home');
+ const minellion=await fetch(base+'/api/guest-session?url='+encodeURIComponent('https://minellion.io/'),{method:'POST',headers:{Origin:base,'X-Orbit-Guest-ID':randomUUID()}});
+ assert.equal(minellion.status,200);assert.equal((await minellion.json()).target,'https://minellion.io/');
+ const loop=await fetch(base+'/api/guest-session?url='+encodeURIComponent(base+'/?url=https%3A%2F%2Fwww.roblox.com%2Fhome'),{method:'POST',headers:{Origin:base,'X-Orbit-Guest-ID':randomUUID()}});
+ assert.equal(loop.status,400);
  const response=await issue(base);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
  const data=await response.json();assert.equal(data.target,'https://search.orbitstayintheloop.workers.dev/chat/?entry=orbit');assert.match(data.token,/^[a-zA-Z0-9_-]{43}$/);assert.ok(data.expires>Date.now()&&data.expires<=Date.now()+30*60*1000);
  assert.equal((await (await issue(base)).json()).token,data.token);
