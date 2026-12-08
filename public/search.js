@@ -125,7 +125,8 @@ const shortcutDefaults=[
  {name:'TikTok',url:'https://www.tiktok.com/',symbol:'♪'},
  {name:'X',url:'https://x.com/',symbol:'𝕏'},
  {name:'Instagram',url:'https://www.instagram.com/',symbol:'◎'},
- {name:'Poki',url:'https://poki.com/',symbol:'P'}
+ {name:'Poki',url:'https://poki.com/',symbol:'P'},
+ {name:'Minellion',url:'https://minellion.io/',symbol:'M',iconUrl:'https://www.google.com/s2/favicons?domain=minellion.io&sz=64'}
 ];
 const shortcutContainer=document.querySelector('#search-shortcuts');
 const shortcutEditor=document.querySelector('#shortcut-editor');
@@ -135,12 +136,19 @@ try{const saved=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isA
 function saveUserShortcuts(){if(shortcutKey)try{localStorage.setItem(shortcutKey,JSON.stringify(userShortcuts));}catch{}}
 function renderShortcuts(){
  shortcutContainer.replaceChildren();
- for(const item of [...shortcutDefaults,...userShortcuts]){
+ const customUrls=new Set(userShortcuts.map(item=>{try{return new URL(item.url).hostname.toLowerCase();}catch{return '';}}));
+ for(const item of [...shortcutDefaults.filter(item=>!customUrls.has(new URL(item.url).hostname.toLowerCase())),...userShortcuts]){
   const custom=userShortcuts.includes(item);
   const wrap=document.createElement('div');wrap.className='shortcut-entry';
   const button=document.createElement('button');button.type='button';button.className='shortcut';
   button.title='Open '+item.name;
   const icon=document.createElement('span');icon.className='shortcut-icon';icon.setAttribute('aria-hidden','true');icon.textContent=item.symbol||item.name.slice(0,1).toUpperCase();
+  const host=new URL(item.url).hostname.toLowerCase();
+  const iconUrl=item.iconUrl||(host==='minellion.io'||host.endsWith('.minellion.io')?'https://www.google.com/s2/favicons?domain=minellion.io&sz=64':null);
+  if(iconUrl){
+   const image=document.createElement('img');image.className='shortcut-site-icon';image.src=iconUrl;image.alt='';image.width=32;image.height=32;image.referrerPolicy='no-referrer';
+   image.onerror=()=>image.remove();icon.textContent='';icon.append(image);
+  }
   const label=document.createElement('span');label.textContent=item.name;
   button.append(icon,label);button.onclick=()=>navigate(item.url);wrap.append(button);
   if(custom){const remove=document.createElement('button');remove.type='button';remove.className='shortcut-delete';remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.name);remove.onclick=()=>{userShortcuts=userShortcuts.filter(x=>x!==item);saveUserShortcuts();renderShortcuts();};wrap.append(remove);}
