@@ -8,6 +8,16 @@ import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { authenticate } from './auth.js';
 import { createSessions } from './security.js';
 const root = dirname(fileURLToPath(import.meta.url));
+function matchesPublicOrigin(req, originHeader) {
+  let origin;
+  try { origin = new URL(originHeader); } catch { return false; }
+  if (!['http:', 'https:'].includes(origin.protocol)) return false;
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+  const requestHost = String(req.headers.host || '').trim();
+  let configuredHost = '';
+  try { configuredHost = process.env.ORBIT_SEARCH_PUBLIC_ORIGIN ? new URL(process.env.ORBIT_SEARCH_PUBLIC_ORIGIN).host : ''; } catch {}
+  return [requestHost, forwardedHost, configuredHost].filter(Boolean).some(host => host.toLowerCase() === origin.host.toLowerCase());
+}
 export function createSearchServer({targetUrl = process.env.ORBIT_SEARCH_TARGET_URL || 'https://search.orbitstayintheloop.workers.dev/chat/?entry=orbit', verifyIdentity = authenticate, parentOrigin = process.env.ORBIT_SEARCH_PARENT_ORIGIN || 'https://silkroadhistoryprojects.onrender.com'} = {}) {
 const parent = new URL(parentOrigin).origin;
 const target = new URL(targetUrl);
@@ -40,7 +50,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/health') { res.writeHead(200); return res.end('Orbit Search ready'); }
   if (url.pathname === '/api/guest-session') {
     res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
-    let own=false;try{const source=new URL(req.headers.origin);own=['http:','https:'].includes(source.protocol)&&source.host===req.headers.host;}catch{}
+    const own=matchesPublicOrigin(req,req.headers.origin);
     if(req.method!=='POST'||!own){res.writeHead(403);return res.end(JSON.stringify({message:'Open this page to connect its proxy.'}));}
     // Never issue a proxy ticket whose destination is this same Search origin.
     // Scramjet rejects that loop because /service/<this-origin> resolves back to itself.
@@ -59,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/session') {
     res.setHeader('Cache-Control','no-store');
-    let ownOrigin=false;try{const source=new URL(req.headers.origin);ownOrigin=['http:','https:'].includes(source.protocol)&&source.host===req.headers.host;}catch{}
+    const ownOrigin=matchesPublicOrigin(req,req.headers.origin);
     if (req.headers.origin !== parent && !ownOrigin) { res.writeHead(403); return res.end('Open Orbit Search from Orbit.'); }
     res.setHeader('Access-Control-Allow-Origin', ownOrigin?req.headers.origin:parent);
     res.setHeader('Vary', 'Origin');
@@ -84,7 +94,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/relay-check') {
     res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
-    let own=false;try{const origin=new URL(req.headers.origin);own=['http:','https:'].includes(origin.protocol)&&origin.host===req.headers.host;}catch{}
+    const own=matchesPublicOrigin(req,req.headers.origin);
     if(req.method!=='POST'||!own){res.writeHead(403);return res.end(JSON.stringify({message:'Open Orbit Search from its authorized page.'}));}
     const session=sessions.get(req.headers['x-orbit-relay-ticket']);
     if(!session){res.writeHead(401);return res.end(JSON.stringify({message:'Relay ticket expired or the service restarted. Reload this page to reconnect the proxy.'}));}
@@ -115,10 +125,10 @@ server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://local');
   const session = sessions.get(url.searchParams.get('ticket'));
   const origin = req.headers.origin;
-  let ownOrigin=false;try{ownOrigin=!!origin&&new URL(origin).host===req.headers.host;}catch{}
+  const ownOrigin=matchesPublicOrigin(req,origin);
   // Only this proxy origin can use a short-lived server-issued account or guest ticket.
   if (url.pathname !== '/wisp/' || !session || !ownOrigin || session.connections.size >= 20) {
-    console.warn('[Orbit Search relay] upgrade rejected:',url.pathname!=='/wisp/'?'path':!session?'expired-or-missing-ticket':!ownOrigin?'origin':'connection-limit');
+    console.warn('[Orbit Search relay] upgrade rejected:',url.pathname!=='/wisp/'?'path':!session?'expired-or-missing-ticket':!ownOrigin?'origin':'connection-limit',{origin:origin||null,host:req.headers.host||null,forwardedHost:req.headers['x-forwarded-host']||null});
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
   }
   session.connections.add(socket);
