@@ -37,3 +37,6 @@
 #search-shortcuts .shortcut-new .shortcut-icon{font-size:30px}
 #search-shortcuts .shortcut-delete{right:12px;top:4px;z-index:1}
 @media(max-width:600px){#search-shortcuts.shortcuts{gap:8px 0;max-width:100%}#search-shortcuts .shortcut-entry,#search-shortcuts .shortcut,#search-shortcuts .shortcut-new{flex-basis:86px;width:86px}#search-shortcuts .shortcut>span:last-child{max-width:86px}}
+
+/* Hide the connection/status strip to give the browser page more vertical space. */
+.connection-line{display:none}
