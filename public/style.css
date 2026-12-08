@@ -40,3 +40,6 @@
 
 /* Hide the connection/status strip to give the browser page more vertical space. */
 .connection-line{display:none}
+
+/* Let the active website fill the entire browser viewport edge to edge. */
+#browser{margin:0;border:0;border-radius:0;box-shadow:none}
