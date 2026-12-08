@@ -26,25 +26,28 @@ async function createGuestSession(){
  if(!response.ok)throw new Error(data.message||'Orbit Search could not connect. Reload to retry.');
  return data;
 }
-setStatus('Connecting to Orbit Search…','connecting');
-let guestSession=await createGuestSession();
-controller=await runtime.connect(guestSession.token);
-expires=guestSession.expires;
-setStatus('Ready · Browse without connecting an Orbit account.');
-if(queryInitialUrl){
- const target=new URL(queryInitialUrl,location.origin);
- if(['https:','http:'].includes(target.protocol)){initialUrlOpened=true;navigate(target.href);}
+setStatus('Ready to browse · No Orbit account access needed.','ready');
+let guestSession=null;
+async function ensureGuestConnection(){
+ if(controller&&Date.now()<expires-30000)return;
+ setStatus('Connecting to Orbit Search…','connecting');
+ const session=await createGuestSession();
+ const connectedController=await runtime.connect(session.token);
+ guestSession=session;
+ controller=connectedController;
+ expires=session.expires;
+ setStatus('Ready · Browse without connecting an Orbit account.','ready');
 }
 setInterval(async()=>{
  try{
-  const renewed=await createGuestSession();
-  if(renewed.token!==guestSession.token){
+  if(!guestSession||Date.now()>=expires-5*60*1000){
+   const renewed=await createGuestSession();
    await runtime.connect(renewed.token);
    guestSession=renewed;
    expires=renewed.expires;
   }
  }catch(error){setStatus(error.message,'error');}
-},15*60*1000);
+},60*1000);
 function paintTab(tab){
  tab.label.textContent=tab.title;
  tab.button.setAttribute('aria-label',tab.title);
@@ -106,7 +109,7 @@ function updateAddress(url,tab=activeTab){
   paintTab(tab);if(tab===activeTab)showActive();
  }catch{/* Ignore non-web frame notifications. */}
 }
-function navigate(value,tab=activeTab){
+async function navigate(value,tab=activeTab){
  try{
   const url=normalizeAddress(value);tab.editing=false;
   const destination=new URL(url);
@@ -120,7 +123,7 @@ function navigate(value,tab=activeTab){
    paintTab(tab);if(tab===activeTab)showActive();
    return;
   }
-  if(Date.now()>=expires)throw new Error('Your guest browsing session has expired. Reload Orbit Search to reconnect.');
+  await ensureGuestConnection();
   if(!tab.frame){
    const frame=tab.frame=controller.createFrame();frame.frame.title='Orbit Search browser';
    frame.frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-downloads allow-modals');
@@ -128,7 +131,7 @@ function navigate(value,tab=activeTab){
    frame.frame.onload=()=>{if(!tabs.includes(tab))return;tab.loading=false;setStatus('Page loaded · Some websites may require a CAPTCHA or refuse proxy access.','ready',tab);paintTab(tab);if(tab===activeTab)showActive();};
    tab.panel.append(frame.frame);
   }
-  tab.loading=true;setStatus('Opening '+new URL(url).hostname+'…','loading',tab);updateAddress(url,tab);tab.frame.go(url);
+  tab.loading=true;setStatus('Opening '+new URL(url).hostname+'…','loading',tab);updateAddress(url,tab);await Promise.resolve(tab.frame.go(url));
  }catch(error){tab.loading=false;setStatus(error.message,'error',tab);paintTab(tab);if(tab===activeTab)showActive();}
 }
 address.addEventListener('input',()=>{activeTab.draft=address.value;activeTab.editing=true;});
@@ -195,3 +198,7 @@ document.querySelector('#reload').onclick=()=>{
 };
 document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();address.focus();address.select();}});
 addTab();
+if(queryInitialUrl){
+ try{const target=new URL(queryInitialUrl,location.origin);if(['https:','http:'].includes(target.protocol)){initialUrlOpened=true;void navigate(target.href);}}
+ catch(error){setStatus(error.message,'error');}
+}
