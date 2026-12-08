@@ -120,7 +120,7 @@ function navigate(value,tab=activeTab){
    paintTab(tab);if(tab===activeTab)showActive();
    return;
   }
-  if(Date.now()>=expires)throw new Error('Connect to your Orbit account before searching. Reopen Orbit Search if the connection has expired.');
+  if(Date.now()>=expires)throw new Error('Your guest browsing session has expired. Reload Orbit Search to reconnect.');
   if(!tab.frame){
    const frame=tab.frame=controller.createFrame();frame.frame.title='Orbit Search browser';
    frame.frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-downloads allow-modals');
