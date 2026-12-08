@@ -13,35 +13,38 @@ function setStatus(message,state='ready',tab=activeTab){
 }
 let controller, expires = 0, initialUrlOpened = false;
 const queryInitialUrl = new URLSearchParams(location.search).get('url') || '';
-const connectionId=crypto.randomUUID();
-const orbitWindow=parent!==window?parent:window.opener;
-const notify=message=>orbitWindow?.postMessage(message,config.parent);
-const config = await fetch('/config.json').then(r => r.json());
-setStatus(!orbitWindow?'Open Orbit Search from the Orbit sidebar to connect your account.':'Connecting to your Orbit account…','connecting');
 const runtime=createProxyRuntime();
-window.addEventListener('message', async event => {
-  if (event.source !== orbitWindow || event.origin !== config.parent) return;
-  if(event.data?.type==='orbit-search-hello'){notify({type:'orbit-search-ready',connectionId});return;}
-  if(!['orbit-search-session','orbit-search-account'].includes(event.data?.type))return;
-  try {
-    let session=event.data;
-    if(event.data.type==='orbit-search-account'){
-      const response=await fetch('/api/session',{method:'POST',headers:{Authorization:'Bearer '+event.data.accessToken}});
-      if(!response.ok)throw new Error('Could not connect your Orbit account. Sign in again and reopen Orbit Search.');
-      session=await response.json();
-    }
-    controller=await runtime.connect(session.token);
-    expires = session.expires;
-    setStatus('Ready · Search results and websites open here.');
-    notify({type:'orbit-search-connected'});
-    const requestedInitialUrl = typeof event.data.initialUrl==='string' && event.data.initialUrl ? event.data.initialUrl : queryInitialUrl;
-    if(!initialUrlOpened&&requestedInitialUrl){
-      const target=new URL(requestedInitialUrl, location.origin);
-      if(['https:','http:'].includes(target.protocol)) {initialUrlOpened=true;navigate(target.href);}
-    }
-  } catch (error) {setStatus(error.message,'error');notify({type:'orbit-search-error',message:error.message});}
-});
-notify({type:'orbit-search-ready',connectionId});
+let guestId;
+try{guestId=sessionStorage.getItem('orbit-search-guest');}catch{}
+if(!/^[a-f0-9-]{36}$/i.test(guestId||'')){
+ guestId=crypto.randomUUID();
+ try{sessionStorage.setItem('orbit-search-guest',guestId);}catch{}
+}
+async function createGuestSession(){
+ const response=await fetch('/api/guest-session',{method:'POST',headers:{'X-Orbit-Guest-ID':guestId}});
+ const data=await response.json();
+ if(!response.ok)throw new Error(data.message||'Orbit Search could not connect. Reload to retry.');
+ return data;
+}
+setStatus('Connecting to Orbit Search…','connecting');
+let guestSession=await createGuestSession();
+controller=await runtime.connect(guestSession.token);
+expires=guestSession.expires;
+setStatus('Ready · Browse without connecting an Orbit account.');
+if(queryInitialUrl){
+ const target=new URL(queryInitialUrl,location.origin);
+ if(['https:','http:'].includes(target.protocol)){initialUrlOpened=true;navigate(target.href);}
+}
+setInterval(async()=>{
+ try{
+  const renewed=await createGuestSession();
+  if(renewed.token!==guestSession.token){
+   await runtime.connect(renewed.token);
+   guestSession=renewed;
+   expires=renewed.expires;
+  }
+ }catch(error){setStatus(error.message,'error');}
+},15*60*1000);
 function paintTab(tab){
  tab.label.textContent=tab.title;
  tab.button.setAttribute('aria-label',tab.title);
