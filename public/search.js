@@ -104,6 +104,17 @@ function updateAddress(url,tab=activeTab){
 function navigate(value,tab=activeTab){
  try{
   const url=normalizeAddress(value);tab.editing=false;
+  const destination=new URL(url);
+  // A proxied frame must always point to an external origin. Loading Orbit Search
+  // inside its own Scramjet frame creates /service/<same-origin> and a proxy loop.
+  if(destination.origin===location.origin){
+   if(tab.frame){tab.frame.frame.remove();tab.frame=null;}
+   tab.url='';tab.title='New search';tab.draft='';tab.startDraft='';tab.loading=false;
+   tab.history=[];tab.index=-1;
+   setStatus('You are already on Orbit Search. Enter a search term or an external website.','ready',tab);
+   paintTab(tab);if(tab===activeTab)showActive();
+   return;
+  }
   if(Date.now()>=expires)throw new Error('Connect to your Orbit account before searching. Reopen Orbit Search if the connection has expired.');
   if(!tab.frame){
    const frame=tab.frame=controller.createFrame();frame.frame.title='Orbit Search browser';
