@@ -42,6 +42,10 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
     let own=false;try{const source=new URL(req.headers.origin);own=['http:','https:'].includes(source.protocol)&&source.host===req.headers.host;}catch{}
     if(req.method!=='POST'||!own){res.writeHead(403);return res.end(JSON.stringify({message:'Open this page to connect its proxy.'}));}
+    // Never issue a proxy ticket whose destination is this same Search origin.
+    // Scramjet rejects that loop because /service/<this-origin> resolves back to itself.
+    let requestOrigin='';try{requestOrigin=new URL(req.headers.origin).origin;}catch{}
+    if(target.origin===requestOrigin){res.writeHead(503);return res.end(JSON.stringify({message:'Orbit Search proxy destination is configured to its own website. Set ORBIT_SEARCH_TARGET_URL to the external search destination, then restart the service.'}));}
     const guest=req.headers['x-orbit-guest-id'];
     if(typeof guest!=='string'||!/^[a-f0-9-]{36}$/i.test(guest)){res.writeHead(400);return res.end(JSON.stringify({message:'Reload this page to create a guest session.'}));}
     const ip=req.socket.remoteAddress,now=Date.now(),key='guest:'+ip;
