@@ -44,8 +44,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   const url = new URL(req.url, 'http://local');
   // The public launcher and standalone browser are direct, first-party routes.
-  // Neither route should be wrapped in a Scramjet /service/ frame.
-  if(!['/','/index.html','/browser'].includes(url.pathname))res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${parent}`);
+  // The browser route remains frameable only by this origin and the trusted Orbit parent.
+  if(!['/','/index.html'].includes(url.pathname))res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${parent}`);
   if (url.pathname === '/health') { res.writeHead(200); return res.end('Orbit Search ready'); }
   if (url.pathname === '/api/guest-session') {
     res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
