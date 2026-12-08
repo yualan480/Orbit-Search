@@ -43,10 +43,9 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   const url = new URL(req.url, 'http://local');
-  // The public launcher may sit under Orbit's nested/blank-window wrappers.
-  // Account handoff still checks the exact immediate parent origin AND window source.
-  // It has no stored login and cannot authenticate an unrelated embedding site.
-  if(!['/','/index.html'].includes(url.pathname))res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${parent}`);
+  // The public launcher and standalone browser are direct, first-party routes.
+  // Neither route should be wrapped in a Scramjet /service/ frame.
+  if(!['/','/index.html','/browser'].includes(url.pathname))res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${parent}`);
   if (url.pathname === '/health') { res.writeHead(200); return res.end('Orbit Search ready'); }
   if (url.pathname === '/api/guest-session') {
     res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
@@ -122,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     file = resolve(root, 'node_modules', directory, name);
   }
   if (!file) {
-    if (!['/', '/index.html', '/embed.css', '/embed.js', '/install-bridge.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/orbit-app-192.png', '/orbit-app-512.png', '/orbit-app.ico', '/search.js', '/style.css', '/sw.js', '/proxy-runtime.js', '/http-fallback.js', '/relay-recovery.js', '/relay-probe.js', '/epoxy-fallback.mjs', '/address.js', '/orbit-mark.png', '/favicon-32.png'].includes(pathname)) { res.writeHead(404); return res.end(); }
+    if (!['/', '/index.html', '/browser', '/embed.css', '/embed.js', '/install-bridge.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/orbit-app-192.png', '/orbit-app-512.png', '/orbit-app.ico', '/search.js', '/style.css', '/sw.js', '/proxy-runtime.js', '/http-fallback.js', '/relay-recovery.js', '/relay-probe.js', '/epoxy-fallback.mjs', '/address.js', '/orbit-mark.png', '/favicon-32.png'].includes(pathname)) { res.writeHead(404); return res.end(); }
     file = resolve(root, 'public', pathname === '/' ? 'index.html' : pathname === '/browser' ? 'browser.html' : pathname.slice(1));
   }
   try {
