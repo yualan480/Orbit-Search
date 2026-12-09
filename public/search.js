@@ -21,9 +21,15 @@ if(!/^[a-f0-9-]{36}$/i.test(guestId||'')){
  try{sessionStorage.setItem('orbit-search-guest',guestId);}catch{}
 }
 async function createGuestSession(){
- const response=await fetch('/api/guest-session',{method:'POST',headers:{'X-Orbit-Guest-ID':guestId}});
- const data=await response.json();
- if(!response.ok)throw new Error(data.message||'Orbit Search could not connect. Reload to retry.');
+ const response=await fetch('/api/guest-session',{method:'POST',headers:{'X-Orbit-Guest-ID':guestId},cache:'no-store'});
+ const raw=await response.text();
+ let data=null;
+ if(raw){
+  try{data=JSON.parse(raw);}
+  catch{throw new Error('Orbit Search session service returned an invalid response (HTTP '+response.status+'). Reload and try again.');}
+ }
+ if(!response.ok)throw new Error(data?.message||('Orbit Search could not create a proxy session (HTTP '+response.status+'). Reload to retry.'));
+ if(!data||typeof data.token!=='string'||!data.token||!Number.isFinite(Number(data.expires)))throw new Error('Orbit Search session service returned an empty or incomplete response (HTTP '+response.status+'). The server may be restarting; wait a moment and reload.');
  return data;
 }
 setStatus('Ready to browse · No Orbit account access needed.','ready');
